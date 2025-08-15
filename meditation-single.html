@@ -1,0 +1,486 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Meditate Pro (Single File)</title>
+
+<meta name="theme-color" content="#203a43" />
+<style>
+  :root{
+    --bg1:#0f2027; --bg2:#203a43; --bg3:#2c5364;
+    --fg:#ffffff; --glass: rgba(255,255,255,0.12); --glass-2: rgba(255,255,255,0.22);
+    --accent:#63e6be;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    color:var(--fg);
+    background: radial-gradient(circle at 50% -10%, var(--bg2), var(--bg3)), linear-gradient(180deg, var(--bg1), var(--bg3));
+    display:flex; flex-direction:column;
+  }
+  header{padding:18px 16px; text-align:center; font-weight:600; letter-spacing:0.5px}
+  .card{
+    background:var(--glass); border:1px solid rgba(255,255,255,0.25);
+    border-radius:18px; padding:14px 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter:blur(8px);
+    box-shadow:0 10px 40px rgba(0,0,0,0.25);
+  }
+  .controls{position:fixed; left:0; right:0; bottom:0; padding:10px 12px; display:flex; gap:10px; background:linear-gradient(0deg, rgba(0,0,0,0.35), transparent);}
+  .nav{
+    display:grid; grid-template-columns:repeat(5,1fr); gap:8px; width:100%;
+  }
+  .nav button{
+    border:none; border-radius:14px; padding:10px 8px; color:var(--fg); background:var(--glass);
+    font-size:12px; letter-spacing:0.3px; cursor:pointer;
+  }
+  .nav button.active{ outline:2px solid var(--accent); background:var(--glass-2); }
+  main{flex:1; display:flex; flex-direction:column; gap:14px; padding:0 16px 90px;}
+
+  .section{display:none;}
+  .section.active{display:block;}
+
+  /* Big center stage */
+  #stage{
+    margin:8px auto 0; width:min(92vw,520px); height:min(92vw,520px);
+    display:flex; align-items:center; justify-content:center;
+    border-radius:24px; position:relative; overflow:hidden;
+    background: radial-gradient(circle at 50% 30%, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
+    border:1px solid rgba(255,255,255,0.2);
+  }
+  .pill{
+    display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius:999px; border:1px solid rgba(255,255,255,0.25);
+    background:var(--glass);
+  }
+  .row{display:flex; gap:10px; flex-wrap:wrap;}
+  select, input[type="range"], input[type="number"]{
+    width:100%; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,0.25);
+    background:var(--glass); color:var(--fg);
+  }
+  label{font-size:12px; opacity:0.85;}
+  .grid{display:grid; gap:12px;}
+  .grid.cols2{grid-template-columns:1fr 1fr;}
+  .grid.cols3{grid-template-columns:repeat(3,1fr);}
+  .btn{padding:12px 14px; border-radius:14px; border:1px solid rgba(255,255,255,0.25); background:var(--glass); color:var(--fg); cursor:pointer;}
+  .btn.primary{background:linear-gradient(180deg, #46e3b0, #22c6a6); border:none; color:#022; font-weight:700;}
+  .hint{opacity:0.8; font-size:12px;}
+  .mt{margin-top:10px;}
+  .center{text-align:center;}
+</style>
+</head>
+<body>
+  <header>Meditate Pro (Single File)</header>
+  <main>
+    <!-- HOME -->
+    <section id="home" class="section active">
+      <div id="stage" class="card" aria-label="Meditation stage">
+        <canvas id="canvas" width="1000" height="1000" style="width:100%;height:100%;"></canvas>
+        <div id="breathLabel" class="pill" style="position:absolute; bottom:16px; left:50%; transform:translateX(-50%);">Ready</div>
+      </div>
+
+      <div class="grid cols2">
+        <div class="card">
+          <label>Breathing Pattern</label>
+          <select id="pattern">
+            <option value="4-4">Basic (4 in / 4 out)</option>
+            <option value="4-7-8">4–7–8</option>
+            <option value="4-4-4-4">Box (4 / 4 / 4 / 4)</option>
+            <option value="5-5">Coherent (5 / 5)</option>
+            <option value="6-2-6">Calm (6 / 2 / 6)</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <div id="customRow" class="row mt" style="display:none">
+            <input id="customTimes" type="text" placeholder="e.g. 4,7,8" />
+          </div>
+        </div>
+        <div class="card">
+          <label>Session Length (minutes)</label>
+          <input type="number" id="minutes" min="1" max="120" value="10" />
+          <div class="hint mt">Timer is optional — session runs indefinitely if empty.</div>
+        </div>
+      </div>
+
+      <div class="grid cols3">
+        <button class="btn primary" id="startBtn">Start</button>
+        <button class="btn" id="pauseBtn">Pause</button>
+        <button class="btn" id="resetBtn">Reset</button>
+      </div>
+    </section>
+
+    <!-- VISUALS -->
+    <section id="visuals" class="section">
+      <div class="card">
+        <label>Visualizer Style</label>
+        <select id="visualStyle">
+          <option value="glow-circle">Glow Circle</option>
+          <option value="square-wave">Square Box</option>
+          <option value="sine-wave">Sine Wave</option>
+          <option value="flower">Lotus Bloom</option>
+          <option value="particles">Particle Field</option>
+        </select>
+      </div>
+      <div class="grid cols2 mt">
+        <div class="card">
+          <label>Color Hue</label>
+          <input type="range" id="hue" min="0" max="360" value="170" />
+        </div>
+        <div class="card">
+          <label>Brightness</label>
+          <input type="range" id="bright" min="20" max="100" value="70" />
+        </div>
+      </div>
+    </section>
+
+    <!-- SOUNDS -->
+    <section id="sounds" class="section">
+      <div class="grid cols2">
+        <div class="card">
+          <label>Sound Mode</label>
+          <select id="soundMode">
+            <option value="off">Off</option>
+            <option value="binaural">Binaural Beats</option>
+            <option value="isochronic">Isochronic Pulses</option>
+            <option value="pink">Pink Noise</option>
+            <option value="chimes">Soft Chimes</option>
+          </select>
+        </div>
+        <div class="card">
+          <label>Target Brainwave</label>
+          <select id="wave">
+            <option value="delta">Delta (2–4 Hz)</option>
+            <option value="theta" selected>Theta (4–7 Hz)</option>
+            <option value="alpha">Alpha (8–12 Hz)</option>
+            <option value="beta">Beta (14–20 Hz)</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid cols3 mt">
+        <div class="card"><label>Volume</label><input type="range" id="volume" min="0" max="1" step="0.01" value="0.5"></div>
+        <div class="card"><label>Base Tone (Hz)</label><input type="number" id="baseHz" min="40" max="400" value="160"></div>
+        <div class="card"><label>Stereo Offset (Hz, binaural)</label><input type="number" id="offsetHz" min="1" max="30" value="5"></div>
+      </div>
+      <div class="center hint mt">Audio syncs with your inhale/exhale envelope.</div>
+    </section>
+
+    <!-- PATTERNS -->
+    <section id="patterns" class="section">
+      <div class="card">
+        <div class="row">
+          <button class="btn" data-preset="4-4">4/4</button>
+          <button class="btn" data-preset="4-7-8">4/7/8</button>
+          <button class="btn" data-preset="4-4-4-4">Box</button>
+          <button class="btn" data-preset="5-5">Coherent 5/5</button>
+          <button class="btn" data-preset="6-2-6">6/2/6</button>
+        </div>
+        <div class="mt">
+          <label>Custom (comma-separated seconds, e.g. 4,7,8)</label>
+          <input id="patternInput" type="text" placeholder="4,7,8" />
+          <button class="btn mt" id="applyPattern">Apply</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" class="section">
+      <div class="card">
+        <div class="row">
+          <button class="btn" id="toggleTheme">Toggle Dark/Deep</button>
+          <button class="btn" id="installPWA">Install App</button>
+          <a class="btn" href="meditation-single.html" target="_blank" rel="noopener">Open Single-File Version</a>
+        </div>
+        <div class="mt hint">“Install App” uses your browser’s PWA install prompt if supported.</div>
+      </div>
+    </section>
+  </main>
+
+  <div class="controls">
+    <div class="nav">
+      <button data-go="home" class="active">Home</button>
+      <button data-go="visuals">Visuals</button>
+      <button data-go="sounds">Sounds</button>
+      <button data-go="patterns">Patterns</button>
+      <button data-go="settings">Settings</button>
+    </div>
+  </div>
+
+<script>
+// ---------- SPA NAV ----------
+const navButtons = document.querySelectorAll('.nav button');
+const sections = document.querySelectorAll('.section');
+navButtons.forEach(b=>b.addEventListener('click',()=>{
+  navButtons.forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  sections.forEach(s=>s.classList.remove('active'));
+  document.getElementById(b.dataset.go).classList.add('active');
+}));
+
+// ---------- BREATH ENGINE ----------
+let audioCtx, masterGain, leftOsc, rightOsc, pulseGain, noiseNode, chimeOsc;
+let isRunning=false, timerId=null, remainingMs=0;
+let holdPhases = []; // to draw holds
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const breathLabel = document.getElementById('breathLabel');
+const startBtn = document.getElementById('startBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+function parsePattern(val){
+  if(val==='custom'){
+    const t = (document.getElementById('customTimes').value||'').split(',').map(s=>parseFloat(s.trim())).filter(Boolean);
+    return t.length? t : [4,4];
+  }
+  return val.split('-').map(Number);
+}
+
+function patternName(times){
+  return times.length===2?'In / Out': times.length===3?'In / Hold / Out':'In / Hold / Out / Hold';
+}
+
+function phaseNames(times){
+  if(times.length===2) return ['Inhale','Exhale'];
+  if(times.length===3) return ['Inhale','Hold','Exhale'];
+  return ['Inhale','Hold','Exhale','Hold'];
+}
+
+function getTargetHz(){ // based on wave dropdown
+  const wave=document.getElementById('wave').value;
+  if(wave==='delta') return 3;
+  if(wave==='theta') return 6;
+  if(wave==='alpha') return 10;
+  return 16;
+}
+
+// ---------- AUDIO ----------
+function ensureAudio(){
+  if(audioCtx) return;
+  const AC = window.AudioContext||window.webkitAudioContext;
+  audioCtx = new AC();
+  masterGain = audioCtx.createGain(); masterGain.gain.value = parseFloat(document.getElementById('volume').value);
+  masterGain.connect(audioCtx.destination);
+}
+
+function stopAllAudio(){
+  [leftOsc,rightOsc,chimeOsc,noiseNode].forEach(n=>{try{n&&n.stop();}catch(e){} });
+  leftOsc=rightOsc=chimeOsc=noiseNode=null;
+  if(pulseGain){ pulseGain.disconnect(); pulseGain=null; }
+}
+
+function startSoundEnvelope(times,total){
+  const soundMode=document.getElementById('soundMode').value;
+  const baseHz = parseFloat(document.getElementById('baseHz').value);
+  const offsetHz = parseFloat(document.getElementById('offsetHz').value);
+  const beatHz = getTargetHz();
+
+  stopAllAudio();
+  if(soundMode==='off') return;
+
+  if(soundMode==='binaural' || soundMode==='isochronic'){
+    // binaural: two oscillators L/R with small offset; isochronic: one osc gated
+    if(soundMode==='binaural'){
+      leftOsc = audioCtx.createOscillator(); rightOsc = audioCtx.createOscillator();
+      leftOsc.type='sine'; rightOsc.type='sine';
+      leftOsc.frequency.value = baseHz - offsetHz/2;
+      rightOsc.frequency.value = baseHz + offsetHz/2;
+      const splitterL = audioCtx.createGain(); const splitterR=audioCtx.createGain();
+      splitterL.gain.value=0.8; splitterR.gain.value=0.8;
+      splitterL.connect(masterGain); splitterR.connect(masterGain);
+      // try to pan by ChannelMerger with StereoPanner if available
+      const pL = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+      const pR = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+      if(pL && pR){ pL.pan.value=-0.8; pR.pan.value=0.8; splitterL.connect(pL).connect(masterGain); splitterR.connect(pR).connect(masterGain); }
+      leftOsc.connect(splitterL); rightOsc.connect(splitterR);
+      pulseGain = audioCtx.createGain(); pulseGain.gain.value=0; // envelope
+      splitterL.connect(pulseGain); splitterR.connect(pulseGain); pulseGain.connect(masterGain);
+      leftOsc.start(); rightOsc.start();
+    } else { // isochronic
+      leftOsc = audioCtx.createOscillator(); leftOsc.type='sine'; leftOsc.frequency.value=baseHz;
+      pulseGain = audioCtx.createGain(); pulseGain.gain.value=0; leftOsc.connect(pulseGain).connect(masterGain); leftOsc.start();
+    }
+    // breathing envelope
+    const now = audioCtx.currentTime;
+    pulseGain.gain.cancelScheduledValues(now);
+    let t = now;
+    times.forEach((sec,i)=>{
+      if(i===0){ // inhale up
+        pulseGain.gain.setValueAtTime(0, t);
+        pulseGain.gain.linearRampToValueAtTime(0.9, t+sec);
+      } else if(i===times.length-1){ // exhale
+        pulseGain.gain.linearRampToValueAtTime(0.1, t+sec);
+      } else {
+        // hold: keep level
+        pulseGain.gain.setValueAtTime(pulseGain.gain.value, t+sec);
+      }
+      t += sec;
+    });
+    // repeat envelope
+    if(window._envInt) clearInterval(window._envInt);
+    window._envInt = setInterval(()=>startSoundEnvelope(times,total), total*1000);
+
+  } else if(soundMode==='pink'){
+    // pink noise approximation using filtered white noise
+    const bufferSize = 2 * audioCtx.sampleRate;
+    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) { output[i] = Math.random()*2 - 1; }
+    noiseNode = audioCtx.createBufferSource();
+    noiseNode.buffer = noiseBuffer; noiseNode.loop = true;
+    let biquad = audioCtx.createBiquadFilter(); biquad.type='lowpass'; biquad.frequency.value=2000;
+    let g = audioCtx.createGain(); g.gain.value=0.4;
+    noiseNode.connect(biquad).connect(g).connect(masterGain);
+    noiseNode.start();
+  } else if(soundMode==='chimes'){
+    chimeOsc = audioCtx.createOscillator(); chimeOsc.type='sine'; chimeOsc.frequency.value=baseHz*2;
+    const chGain = audioCtx.createGain(); chGain.gain.value=0;
+    chimeOsc.connect(chGain).connect(masterGain); chimeOsc.start();
+    // schedule soft chime at the start of inhale
+    const now = audioCtx.currentTime;
+    chGain.gain.setValueAtTime(0, now);
+    chGain.gain.linearRampToValueAtTime(0.8, now+0.05);
+    chGain.gain.exponentialRampToValueAtTime(0.0001, now+1.2);
+  }
+}
+
+function updateVolume(){ if(masterGain) masterGain.gain.value = parseFloat(document.getElementById('volume').value); }
+
+// ---------- VISUALS ----------
+let visualStyle = 'glow-circle';
+let hue = 170, bright=70;
+const patternSel = document.getElementById('pattern');
+document.getElementById('visualStyle').addEventListener('change', e=> visualStyle = e.target.value);
+document.getElementById('hue').addEventListener('input', e=> hue = +e.target.value);
+document.getElementById('bright').addEventListener('input', e=> bright = +e.target.value);
+
+function draw(t, phaseProgress){
+  const w=canvas.width, h=canvas.height; ctx.clearRect(0,0,w,h);
+  const center = {x:w/2, y:h/2};
+  const color = `hsla(${hue}, 85%, ${bright}%, 0.9)`;
+  ctx.save();
+  if(visualStyle==='glow-circle'){
+    const r = 180 + 120*phaseProgress;
+    const grd = ctx.createRadialGradient(center.x,center.y, r*0.2, center.x,center.y,r);
+    grd.addColorStop(0, color); grd.addColorStop(1, 'rgba(255,255,255,0.02)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(center.x,center.y,r,0,Math.PI*2); ctx.fill();
+  } else if(visualStyle==='square-wave'){
+    const size = 360 + 180*phaseProgress;
+    ctx.strokeStyle = color; ctx.lineWidth = 18; ctx.globalAlpha=0.8;
+    ctx.strokeRect(center.x-size/2, center.y-size/2, size, size);
+  } else if(visualStyle==='sine-wave'){
+    ctx.strokeStyle = color; ctx.lineWidth = 14; ctx.globalAlpha=0.85;
+    const amp = 120 + 80*phaseProgress; const k = 0.012;
+    ctx.beginPath();
+    for(let x=0;x<w;x++){
+      const y = center.y + Math.sin((x* k)+t*0.002)*amp;
+      if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  } else if(visualStyle==='flower'){
+    const petals = 8;
+    const R = 220 + 100*phaseProgress;
+    ctx.fillStyle = color; ctx.globalAlpha=0.22;
+    for(let i=0;i<petals;i++){
+      const a = i*(Math.PI*2/petals) + t*0.0006;
+      ctx.beginPath();
+      ctx.ellipse(center.x + Math.cos(a)*60, center.y + Math.sin(a)*60, R*0.55, R*0.2, a, 0, Math.PI*2);
+      ctx.fill();
+    }
+  } else if(visualStyle==='particles'){
+    const n = 140;
+    ctx.fillStyle = color; ctx.globalAlpha=0.6;
+    for(let i=0;i<n;i++){
+      const a = (i/n)*(Math.PI*2) + t*0.0004;
+      const r = 120 + 200*phaseProgress + (i%7)*6;
+      const x = center.x + Math.cos(a)*r, y = center.y + Math.sin(a)*r;
+      ctx.beginPath(); ctx.arc(x,y, 3+(i%5), 0, Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// ---------- ENGINE LOOP ----------
+let loopId=null, startTime=0, total=8, times=[4,4], names=['Inhale','Exhale'];
+
+function recomputePattern(){
+  const val = patternSel.value;
+  if(val==='custom'){ document.getElementById('customRow').style.display='block'; }
+  else document.getElementById('customRow').style.display='none';
+  times = parsePattern(val); names = phaseNames(times); total = times.reduce((a,b)=>a+b,0);
+}
+
+patternSel.addEventListener('change', recomputePattern);
+document.getElementById('applyPattern').addEventListener('click', ()=>{
+  const raw = document.getElementById('patternInput').value.trim();
+  if(raw){ document.getElementById('customTimes').value = raw; patternSel.value='custom'; recomputePattern(); }
+});
+document.querySelectorAll('[data-preset]').forEach(btn=>btn.addEventListener('click',()=>{ patternSel.value=btn.dataset.preset; recomputePattern(); }));
+
+function loop(){
+  const now = performance.now();
+  const elapsed = (now - startTime)/1000;
+  const mod = elapsed % total;
+
+  // Determine which phase and progress 0..1 within inhale/exhale envelope
+  let acc=0, phaseIndex=0;
+  for(let i=0;i<times.length;i++){ if(mod>=acc && mod<acc+times[i]){ phaseIndex=i; break; } acc+=times[i]; }
+  const phaseProgress = (mod - (acc - times[phaseIndex])) / times[phaseIndex] || 0;
+  const inhaleIndex = 0, exhaleIndex = (times.length===2?1: times.length-1);
+
+  // For visuals, interpolate: 0..1 for inhale, 1..0 for exhale, flat for holds
+  let env=0.0;
+  if(phaseIndex===inhaleIndex) env = phaseProgress; else if(phaseIndex===exhaleIndex) env = 1.0 - phaseProgress; else env = 1.0;
+
+  draw(now, env);
+  breathLabel.textContent = names[phaseIndex];
+  loopId = requestAnimationFrame(loop);
+}
+
+// ---------- CONTROLS ----------
+startBtn.addEventListener('click', ()=>{
+  if(isRunning) return;
+  isRunning = true; startTime = performance.now(); loopId = requestAnimationFrame(loop);
+  ensureAudio();
+  startSoundEnvelope(times,total);
+  const mins = parseInt(document.getElementById('minutes').value||'0',10);
+  if(mins>0){ remainingMs = mins*60*1000; clearInterval(timerId); timerId=setInterval(()=>{
+    remainingMs-=1000; if(remainingMs<=0){ clearInterval(timerId); pauseBtn.click(); }
+  },1000); }
+});
+
+pauseBtn.addEventListener('click', ()=>{
+  if(!isRunning) return;
+  isRunning=false; cancelAnimationFrame(loopId); stopAllAudio();
+  breathLabel.textContent='Paused';
+});
+
+resetBtn.addEventListener('click', ()=>{
+  cancelAnimationFrame(loopId); stopAllAudio(); isRunning=false;
+  ctx.clearRect(0,0,canvas.width,canvas.height); breathLabel.textContent='Ready';
+});
+
+document.getElementById('soundMode').addEventListener('change', ()=>{ if(isRunning){ ensureAudio(); startSoundEnvelope(times,total); } });
+document.getElementById('wave').addEventListener('change', ()=>{ if(isRunning){ ensureAudio(); startSoundEnvelope(times,total); } });
+document.getElementById('volume').addEventListener('input', updateVolume);
+document.getElementById('baseHz').addEventListener('input', ()=>{ if(isRunning){ ensureAudio(); startSoundEnvelope(times,total); } });
+document.getElementById('offsetHz').addEventListener('input', ()=>{ if(isRunning){ ensureAudio(); startSoundEnvelope(times,total); } });
+
+// ---------- THEME & INSTALL ----------
+let deep=true;
+document.getElementById('toggleTheme').addEventListener('click',()=>{
+  deep=!deep;
+  document.documentElement.style.setProperty('--bg1', deep?'#0f2027':'#0b1322');
+  document.documentElement.style.setProperty('--bg2', deep?'#203a43':'#152238');
+  document.documentElement.style.setProperty('--bg3', deep?'#2c5364':'#0b2540');
+});
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt = e; });
+document.getElementById('installPWA').addEventListener('click', async()=>{
+  if(deferredPrompt){ deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; }
+  else alert('Add to Home Screen from your browser menu.');
+});
+
+// init
+recomputePattern();
+</script>
+</body>
+</html>
